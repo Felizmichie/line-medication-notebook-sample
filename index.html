@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>服薬ノート | サンプル</title>
+    
+    <!-- PWA Settings -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="YazFlex">
+
+    <!-- LIFF SDK -->
+    <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #ff6b81;
+            --primary-light: #fff0f3;
+            --bleed-color: #e84118;
+            --rest-color: #ffa502;
+            --bg-color: #f7f9fb;
+            --card-bg: #ffffff;
+            --text-main: #2f3542;
+            --text-sub: #747d8c;
+            --border-radius: 16px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 20px 16px 40px 16px;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-top: 10px;
+        }
+
+        header h1 {
+            font-size: 1.2rem;
+            color: var(--text-sub);
+            font-weight: 600;
+        }
+
+        /* Loading Overlay */
+        #loadingOverlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: var(--primary-color);
+            z-index: 9999;
+            display: none;
+        }
+
+        /* Status Card */
+        .status-card {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 24px 20px;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.04);
+            margin-bottom: 20px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        .badge-taking { background: var(--primary-light); color: var(--primary-color); }
+        .badge-resting { background: #ffeaa7; color: #d35400; }
+
+        .day-count {
+            font-size: 2.8rem;
+            font-weight: 800;
+            color: var(--text-main);
+            line-height: 1.2;
+            margin-bottom: 4px;
+        }
+
+        .day-count span {
+            font-size: 1.2rem;
+            font-weight: normal;
+            color: var(--text-sub);
+        }
+
+        .sub-info {
+            font-size: 0.9rem;
+            color: var(--text-sub);
+            margin-top: 8px;
+            min-height: 1.2em;
+        }
+
+        /* Action Buttons */
+        .action-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: var(--border-radius);
+            font-size: 1.05rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:active { transform: scale(0.98); }
+        .btn-take { background: var(--primary-color); color: white; }
+        .btn-take.done { background: #2ed573; }
+        .btn-bleed { background: #ffffff; color: var(--bleed-color); border: 2px solid var(--bleed-color); }
+        .btn-bleed.done { background: #ffeae6; }
+        .btn-start-rest { background: var(--rest-color); color: white; }
+
+        /* Cards Style */
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 18px 20px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.04);
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: var(--text-main);
+        }
+
+        .date-inputs {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .date-inputs input[type="date"] {
+            flex: 1;
+            padding: 10px 8px;
+            border: 1px solid #dcdde1;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: var(--text-main);
+            background: #f8f9fa;
+        }
+
+        .date-inputs span { font-size: 0.85rem; color: var(--text-sub); }
+
+        .range-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .btn-sm {
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .btn-sm-take { background: var(--primary-light); color: var(--primary-color); }
+        .btn-sm-bleed { background: #ffeae6; color: var(--bleed-color); }
+        .btn-sm-rest { background: #ffeaa7; color: #d35400; }
+        .btn-sm-clear { background: #f1f2f6; color: var(--text-sub); }
+
+        /* Calendar View */
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .calendar-header h2 { font-size: 1.1rem; font-weight: 700; }
+
+        .nav-btn {
+            background: none; border: none; font-size: 1.2rem; cursor: pointer; padding: 4px 8px; color: var(--text-sub);
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+            text-align: center;
+            min-height: 200px;
+        }
+
+        .weekday { font-size: 0.75rem; color: var(--text-sub); font-weight: 600; padding-bottom: 4px; }
+
+        .day-cell {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            border-radius: 50%;
+            position: relative;
+            cursor: pointer;
+            border: 1px solid transparent;
+            user-select: none;
+        }
+
+        .day-cell.today { border-color: var(--text-main); font-weight: bold; }
+        .day-cell.taken { background-color: var(--primary-color); color: white; }
+        .day-cell.taken_bleed { background: linear-gradient(135deg, var(--primary-color) 50%, var(--bleed-color) 50%); color: white; }
+        .day-cell.bleeding-only { background: #ffeae6; color: var(--bleed-color); border: 1px solid var(--bleed-color); }
+        button.day-cell { font-family: inherit; padding: 0; width: 100%; background: none; }
+        .day-cell:focus-visible { outline: 2px solid var(--text-main); outline-offset: 2px; }
+        .day-cell.resting { background-color: var(--rest-color); color: white; }
+        .day-cell.predicted-120 { background-color: var(--primary-light); color: var(--primary-color); border: 1px dashed var(--primary-color); }
+
+        .legend {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 16px; font-size: 0.75rem; color: var(--text-sub);
+        }
+
+        .legend-item { display: flex; align-items: center; gap: 4px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .guide-text { font-size: 0.8rem; color: var(--text-sub); text-align: center; margin-top: 12px; }
+        body:not(.verified) .action-group, body:not(.verified) .card {display:none}
+        #gate {text-align:center; margin:16px auto; line-height:1.8; overflow-wrap:anywhere}
+        #gate button {margin:12px auto;background:#087f52;color:white;cursor:pointer;border:0;border-radius:12px;padding:12px 22px;font-size:16px}
+        #gate strong {display:block;letter-spacing:1px;font: bold 19px monospace}
+    </style>
+</head>
+<body>
+
+    <div id="loadingOverlay">同期中...</div>
+
+    <header>
+        <h1>服薬ノート（サンプル）</h1>
+    </header>
+
+    <p class="guide-text">動作確認用です。実際の治療判断には使わないでください。</p>
+    <div class="status-card">
+        <div id="statusBadge" class="status-badge badge-taking">同期中</div>
+        <div class="day-count" id="dayCountDisplay">—</div>
+        <div class="sub-info" id="subInfoDisplay">記録を読み込んでいます</div>
+    </div>
+
+    <section id="gate" role="status"><div id="gateText"></div><strong id="pairCode"></strong><button id="retry" onclick="location.reload()">再読み込み</button></section>
+    <!-- アクションボタン -->
+    <div class="action-group">
+        <button id="takeBtn" class="btn btn-take" onclick="toggleTodayTake()">
+            💊 今日の服薬を記録する
+        </button>
+        <button id="bleedBtn" class="btn btn-bleed" onclick="toggleTodayBleed()">
+            🩸 今日の出血を記録する
+        </button>
+        <button id="restBtn" class="btn btn-start-rest" onclick="handleStartResting()" style="display: none;">
+            ⚠️ 4日間の休薬を開始する
+        </button>
+    </div>
+
+    <!-- 期間一括入力フォーム -->
+    <div class="card">
+        <h2>📅 期間指定でまとめて入力</h2>
+        <div class="date-inputs">
+            <input type="date" id="startDate">
+            <span>〜</span>
+            <input type="date" id="endDate">
+        </div>
+        <div class="range-buttons">
+            <button class="btn-sm btn-sm-take" onclick="applyBatchRecord('taken')">💊 服用をセット</button>
+            <button class="btn-sm btn-sm-bleed" onclick="applyBatchRecord('taken_bleed')">💊🩸 服用+出血</button>
+            <button class="btn-sm btn-sm-rest" onclick="applyBatchRecord('resting')">🍊 休薬をセット</button>
+            <button class="btn-sm btn-sm-clear" onclick="applyBatchRecord(null)">🧹 範囲内をクリア</button>
+        </div>
+    </div>
+
+    <!-- カレンダー表示 -->
+    <div class="card">
+        <div class="calendar-header">
+            <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+            <h2 id="calendarMonthLabel">2026年10月</h2>
+            <button class="nav-btn" onclick="changeMonth(1)">›</button>
+        </div>
+        <div class="calendar-grid" id="calendarGrid">
+            <!-- JSで動的に生成 -->
+        </div>
+
+        <div class="legend">
+            <div class="legend-item">
+                <div class="dot" style="background: var(--primary-color);"></div> 服用
+            </div>
+            <div class="legend-item">
+                <div class="dot" style="background: linear-gradient(135deg, var(--primary-color) 50%, var(--bleed-color) 50%);"></div> 服用+出血
+            </div>
+            <div class="legend-item">
+                <div class="dot" style="background: #ffeae6; border: 1px solid var(--bleed-color);"></div> 出血のみ
+            </div>
+            <div class="legend-item">
+                <div class="dot" style="background: var(--rest-color);"></div> 休薬
+            </div>
+            <div class="legend-item">
+                <div class="dot" style="background: var(--primary-light); border: 1px dashed var(--primary-color);"></div> 120日目
+            </div>
+        </div>
+        
+        <p class="guide-text">※カレンダーの日付をタップしても個別切り替えできます</p>
+    </div>
+
+    <script>
+        const GAS_API_URL = 'YOUR_GAS_WEB_APP_URL';
+        const LIFF_ID = 'YOUR_LIFF_ID';
+
+        let appData = { records: {} };
+        let currentViewDate = parseDate(getTodayStr());
+        let writeQueue = Promise.resolve();
+
+        function showLoading(show) {
+            const overlay = document.getElementById('loadingOverlay');
+            if (overlay) overlay.style.display = show ? 'flex' : 'none';
+        }
+
+        function formatDate(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // YYYY-MM-DD をローカル日付として正しく解釈する（正規表現の修正箇所）
+        function parseDate(dateStr) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || '')) return null;
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const date = new Date(y, m - 1, d);
+            if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) {
+                return null;
+            }
+            date.setHours(12, 0, 0, 0);
+            return date;
+        }
+
+        function addDays(date, days) {
+            const result = new Date(date);
+            result.setDate(result.getDate() + days);
+            return result;
+        }
+
+        function getTodayStr() {
+            return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' }).format(new Date());
+        }
+
+        function normalizeRecord(value) {
+            if (value === 'taken') return { medication: 'taken', bleeding: false };
+            if (value === 'taken_bleed') return { medication: 'taken', bleeding: true };
+            if (value === 'resting') return { medication: 'resting', bleeding: false };
+            if (value && typeof value === 'object') {
+                const medication = ['taken', 'resting'].includes(value.medication)
+                    ? value.medication : null;
+                return { medication, bleeding: value.bleeding === true };
+            }
+            return { medication: null, bleeding: false };
+        }
+
+        function normalizeRecords(records) {
+            const normalized = {};
+            if (!records || typeof records !== 'object' || Array.isArray(records)) return normalized;
+            for (const [date, value] of Object.entries(records)) {
+                if (parseDate(date)) normalized[date] = normalizeRecord(value);
+            }
+            return normalized;
+        }
+
+        function initDateInputs() {
+            const today = getTodayStr();
+            const startInput = document.getElementById('startDate');
+            const endInput = document.getElementById('endDate');
+            if (startInput) startInput.value = today;
+            if (endInput) endInput.value = today;
+        }
+
+        async function requestJson(url, options = {}) {
+            const response = await fetch(url, options);
+            const text = await response.text();
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            let data;
+            try {
+                data = text ? JSON.parse(text) : {};
+            } catch {
+                throw new Error('サーバー応答がJSONではありません。');
+            }
+            return data;
+        }
+
+        function blockScreen(note, code='') {
+            document.body.classList.remove('verified');
+            appData.records={};
+            document.getElementById('calendarGrid').replaceChildren();
+            document.getElementById('gate').hidden=false;
+            document.getElementById('gateText').textContent=note;
+            document.getElementById('pairCode').textContent=code;
+            document.getElementById('statusBadge').textContent='本人確認';
+            document.getElementById('dayCountDisplay').textContent='—';
+            document.getElementById('subInfoDisplay').textContent='承認されたLINEアカウントだけが利用できます。';
+        }
+        async function authorized(payload) {
+            if(!liff.isLoggedIn())throw Error('login');
+            const idToken=liff.getIDToken(), accessToken=liff.getAccessToken();
+            const result=await requestJson(GAS_API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...payload,idToken,accessToken})});
+            if(result.error){
+                const notes={pending:'初回登録の確認番号です。管理者にこの番号を伝え、承認後に再読み込みしてください。',forbidden:'このLINEアカウントには閲覧権限がありません。',login:'LINEで開き直してください。認証できない場合は管理者にご連絡ください。'};
+                blockScreen(notes[result.error]||'認証できませんでした。',result.code||'');
+                return null;
+            }
+            return result;
+        }
+        async function syncFromSheet() {
+            showLoading(true);
+            try {
+                const data = await authorized({action:'getRecords'});
+                if(!data)return false;
+                if (!data || !data.records || typeof data.records !== 'object') {
+                    throw new Error('取得データに records がありません。');
+                }
+                appData.records = normalizeRecords(data.records);
+                document.body.classList.add('verified');
+                document.getElementById('gate').hidden=true;
+                updateUI();
+                return true;
+            } catch (err) {
+                blockScreen('同期できませんでした。LINEで開き直してください。');
+                return false;
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function enqueueWrite(task) {
+            writeQueue = writeQueue.then(task, task);
+            return writeQueue;
+        }
+
+        async function sendWrite(payload) {
+            const result = await authorized(payload);
+            if(!result)return;
+            if (!result.ok && !result.success) throw new Error('保存失敗');
+            await syncFromSheet();
+        }
+
+        function saveToSheet(dateStr, record) {
+            return enqueueWrite(async () => {
+                showLoading(true);
+                try {
+                    await sendWrite({
+                        action: 'saveRecord',
+                        date: dateStr,
+                        medication: record.medication,
+                        bleeding: record.bleeding
+                    });
+                } catch (err) {
+                    alert('保存を確認できません。再読み込みしてください。');
+                } finally {
+                    showLoading(false);
+                }
+            });
+        }
+
+        function saveBatchToSheet(recordsArray) {
+            return enqueueWrite(async () => {
+                showLoading(true);
+                try {
+                    await sendWrite({ action: 'saveBatchRecords', recordsArray });
+                } catch (err) {
+                    alert('一括保存を確認できません。再読み込みしてください。');
+                } finally {
+                    showLoading(false);
+                }
+            });
+        }
+
+        function getLatestMedicationDate() {
+            const today = getTodayStr();
+            const keys = Object.keys(appData.records)
+                .filter(date => date <= today && appData.records[date]?.medication)
+                .sort();
+            return keys.length ? keys[keys.length - 1] : null;
+        }
+
+        function statusForDay(records,today,offset){
+            let doses=0, last=null, gaps=false, expected=today;
+            for(const day of Object.keys(records).sort().reverse()){
+                const kind=records[day]?.medication;
+                if(day>today||!kind) continue;
+                if(!last) last=day;
+                if(kind==='resting') break;
+                if(doses && day!==expected) gaps=true;
+                doses++;
+                expected=offset(day,-1);
+            }
+            const yesterday=offset(today,-1);
+            const missing=Boolean(last && last<yesterday);
+            let restDays=0;
+            for(let cursor=last;cursor && records[cursor]?.medication==='resting';cursor=offset(cursor,-1)) restDays++;
+            const recorded=last===today;
+            if(missing) return {doses,gaps:true,badge:'未入力あり',label:(restDays?'休薬 '+restDays:'服薬 '+doses)+'日目',note:'最終記録は'+last+'です。LINEの確認に回答するか、カレンダーで未入力日を確認してください。'};
+            if(recorded && restDays) return {doses,gaps,badge:'休薬中',label:'休薬 '+restDays+'日目',note:restDays>=4?'今夜のLINEで明日の再開予定を確認します。通常の休薬は4日間です。延長については処方医・薬剤師に確認してください。':'4日目の夜にLINEで再開予定を確認します。実際の記録と違う場合はカレンダーで訂正してください。'};
+            if(!recorded && ((restDays>0 && restDays<4)||(doses===120&&!gaps))) return {doses,gaps,badge:'休薬予定',label:'休薬 '+(restDays+1)+'日目',note:'本日分はまだ未記録です。朝の自動更新後に再読み込みしてください。'};
+            if(!recorded && doses>=120) return {doses,gaps:true,badge:'記録の確認',label:'服薬 '+doses+'日目',note:'休薬日と未入力日をカレンダーで確認してください。'};
+            const n=doses+(recorded?0:1);
+            return {doses,gaps,badge:recorded?'服薬済み':'本日未入力',label:'服薬 '+n+'日目',note:gaps?'途中に未入力日があります。服薬を記録した日だけを数えています。':restDays>=4?'再開した場合は、服薬後に記録してください。休薬を延長した場合は、朝の自動更新後に記録をご確認ください。':doses===120?'120日分の服薬を記録しました。明日から4日間の休薬予定です。':recorded?'今日の服薬を記録しました。':'服薬後に記録してください。'};
+        }
+
+        function viewToday() {
+            return statusForDay(appData.records, getTodayStr(), (day,n) => formatDate(addDays(parseDate(day), n)));
+        }
+
+        function calculateStreak() {
+            return viewToday().doses;
+        }
+
+        function calculateBleedStreak() {
+            let count = 0;
+            let date = parseDate(getTodayStr());
+            while (date) {
+                const record = appData.records[formatDate(date)];
+                if (!record || record.bleeding !== true) break;
+                count++;
+                date = addDays(date, -1);
+            }
+            return count;
+        }
+
+        function isTodayRecordedAsTaken() {
+            return appData.records[getTodayStr()]?.medication === 'taken';
+        }
+
+        function check3DaysBleedRule() {
+            const streak = calculateStreak();
+            const bleedStreak = calculateBleedStreak();
+            if (!isTodayRecordedAsTaken()) return;
+
+            if (streak >= 24 && bleedStreak >= 3) {
+                alert('3日連続の出血を記録しました。処方医の指示を確認してください。');
+            } else if (bleedStreak >= 3 && streak < 24) {
+                alert('3日連続の出血が記録されています。服薬の継続・休薬は、処方医の指示に従ってください。');
+            }
+        }
+
+        function applyBatchRecord(type) {
+            const startVal = document.getElementById('startDate').value;
+            const endVal = document.getElementById('endDate').value;
+            const start = parseDate(startVal);
+            const end = parseDate(endVal);
+
+            if (!start || !end) {
+                alert('有効な開始日と終了日を入力してください。');
+                return;
+            }
+            if (startVal > endVal) {
+                alert('開始日は終了日以降にならないように指定してください。');
+                return;
+            }
+
+            const days = Math.round((end - start) / 86400000) + 1;
+            if (days > 366) {
+                alert('一度に更新できる期間は366日以内です。');
+                return;
+            }
+
+            const batchArray = [];
+            let current = new Date(start);
+            while (formatDate(current) <= endVal) {
+                const oldRecord = normalizeRecord(appData.records[formatDate(current)]);
+                let record;
+                if (type === 'taken') record = { medication: 'taken', bleeding: oldRecord.bleeding };
+                else if (type === 'taken_bleed') record = { medication: 'taken', bleeding: true };
+                else if (type === 'resting') record = { medication: 'resting', bleeding: oldRecord.bleeding };
+                else record = { medication: null, bleeding: false };
+
+                batchArray.push({ date: formatDate(current), medication: record.medication, bleeding: record.bleeding });
+                current = addDays(current, 1);
+            }
+
+            const actionName = type === null ? 'クリア' : '更新';
+            if (!confirm(`${startVal}〜${endVal} の ${days} 日分を${actionName}します。よろしいですか？`)) return;
+            saveBatchToSheet(batchArray);
+        }
+
+        function toggleTodayTake() {
+            const today = getTodayStr();
+            const current = normalizeRecord(appData.records[today]);
+            const nextMedication = current.medication === 'taken' ? null : 'taken';
+            saveToSheet(today, { medication: nextMedication, bleeding: current.bleeding });
+        }
+
+        async function toggleTodayBleed() {
+            const today = getTodayStr();
+            const current = normalizeRecord(appData.records[today]);
+            await saveToSheet(today, { medication: current.medication, bleeding: !current.bleeding });
+            check3DaysBleedRule();
+        }
+
+        function handleStartResting() {
+            const streak = calculateStreak();
+            if (streak < 24 && !confirm('24日以上の連続服用記録が確認できません。休薬記録を登録しますか？')) {
+                return;
+            }
+            if (confirm('今日から4日間を休薬として記録しますか？')) {
+                apply4DaysRest(parseDate(getTodayStr()));
+            }
+        }
+
+        function apply4DaysRest(startDate) {
+            const batchArray = [];
+            let date = new Date(startDate);
+            date.setHours(12, 0, 0, 0);
+            for (let i = 0; i < 4; i++) {
+                const dateStr = formatDate(date);
+                const current = normalizeRecord(appData.records[dateStr]);
+                if (current.medication === 'taken') {
+                    alert('服薬済みの日と重なっています。カレンダーで実績を確認してください。');
+                    return;
+                }
+                batchArray.push({
+                    date: dateStr,
+                    medication: 'resting',
+                    bleeding: current.bleeding
+                });
+                date = addDays(date, 1);
+            }
+            saveBatchToSheet(batchArray);
+        }
+
+        function handleCellClick(dateStr) {
+            const current = normalizeRecord(appData.records[dateStr]);
+            const states = [
+                { medication: null, bleeding: false },
+                { medication: 'taken', bleeding: false },
+                { medication: 'taken', bleeding: true },
+                { medication: 'resting', bleeding: false }
+            ];
+            const key = value => `${value.medication || 'none'}:${value.bleeding}`;
+            const index = states.findIndex(state => key(state) === key(current));
+            const next = states[(index + 1) % states.length];
+            saveToSheet(dateStr, next);
+        }
+
+        function changeMonth(diff) {
+            currentViewDate = new Date(
+                currentViewDate.getFullYear(),
+                currentViewDate.getMonth() + diff,
+                1
+            );
+            renderCalendar();
+        }
+
+        function updateUI() {
+            const today = getTodayStr();
+            const todayRecord = normalizeRecord(appData.records[today]);
+            const takeBtn = document.getElementById('takeBtn');
+            const bleedBtn = document.getElementById('bleedBtn');
+            const restBtn = document.getElementById('restBtn');
+            const statusBadge = document.getElementById('statusBadge');
+            const dayCountDisplay = document.getElementById('dayCountDisplay');
+            const subInfoDisplay = document.getElementById('subInfoDisplay');
+
+            const streak = calculateStreak();
+            const bleedStreak = calculateBleedStreak();
+
+            const view = viewToday();
+            statusBadge.textContent = view.badge;
+            statusBadge.className = 'status-badge ' + (view.badge.startsWith('休薬') ? 'badge-resting' : 'badge-taking');
+            dayCountDisplay.textContent = view.label;
+
+            if (takeBtn) {
+                takeBtn.textContent = todayRecord.medication === 'taken'
+                    ? '✓ 服薬済み（タップで解除）'
+                    : '💊 今日の服薬を記録する';
+                takeBtn.className = todayRecord.medication === 'taken' ? 'btn btn-take done' : 'btn btn-take';
+            }
+
+            if (bleedBtn) {
+                bleedBtn.textContent = todayRecord.bleeding
+                    ? '🩸 今日の出血を記録済み'
+                    : '🩸 今日の出血を記録する';
+                bleedBtn.className = todayRecord.bleeding ? 'btn btn-bleed done' : 'btn btn-bleed';
+            }
+
+            if (restBtn) {
+                restBtn.style.display = (streak >= 24 || todayRecord.bleeding) ? 'block' : 'none';
+            }
+
+            subInfoDisplay.textContent = view.note;
+            if (streak >= 24 && bleedStreak >= 3) subInfoDisplay.textContent += ' 出血が続いています。処方医の指示をご確認ください。';
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            const year = currentViewDate.getFullYear();
+            const month = currentViewDate.getMonth();
+            const monthLabel = document.getElementById('calendarMonthLabel');
+            if (monthLabel) monthLabel.textContent = `${year}年${month + 1}月`;
+
+            ['日', '月', '火', '水', '木', '金', '土'].forEach(day => {
+                const el = document.createElement('div');
+                el.className = 'weekday';
+                el.textContent = day;
+                grid.appendChild(el);
+            });
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const lastDate = new Date(year, month + 1, 0).getDate();
+            for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
+
+            let target120DateStr = null;
+            const latestDateStr = getLatestMedicationDate();
+            const streak = calculateStreak();
+            if (!viewToday().gaps && latestDateStr && streak > 0 && streak < 120 && appData.records[latestDateStr]?.medication === 'taken') {
+                const targetDate = addDays(parseDate(latestDateStr), 120 - streak);
+                if (targetDate.getMonth() === month && targetDate.getFullYear() === year) {
+                    target120DateStr = formatDate(targetDate);
+                }
+            }
+
+            const today = getTodayStr();
+            for (let d = 1; d <= lastDate; d++) {
+                const date = new Date(year, month, d, 12, 0, 0, 0);
+                const dateStr = formatDate(date);
+                const record = normalizeRecord(appData.records[dateStr]);
+                const cell = document.createElement('button');
+                cell.type = 'button';
+                cell.className = 'day-cell';
+                cell.textContent = d;
+
+                if (dateStr === today) cell.classList.add('today');
+                if (record.medication === 'taken' && record.bleeding) cell.classList.add('taken_bleed');
+                else if (record.medication === 'taken') cell.classList.add('taken');
+                else if (record.medication === 'resting') cell.classList.add('resting');
+                else if (record.bleeding) cell.classList.add('bleeding-only');
+                if (dateStr === target120DateStr) cell.classList.add('predicted-120');
+
+                cell.addEventListener('click', () => handleCellClick(dateStr));
+                grid.appendChild(cell);
+            }
+        }
+
+        async function initApp() {
+            initDateInputs();
+            if(!GAS_API_URL.startsWith('https://script.google.com/macros/s/') || LIFF_ID==='YOUR_LIFF_ID'){
+                blockScreen('サンプルです。SETUP.md に従って接続先を設定してください。');return;
+            }
+            try {
+                await liff.init({liffId: LIFF_ID});
+                if(!liff.isLoggedIn()){
+                    blockScreen('利用するLINEアカウントでログインしてください。');
+                    const btn=document.getElementById('retry');
+                    btn.textContent='LINEでログイン';btn.onclick=()=>liff.login();return;
+                }
+                await syncFromSheet();
+                document.addEventListener('visibilitychange',()=>{if(!document.hidden)enqueueWrite(syncFromSheet)});
+            } catch(err){blockScreen('LINEの初期化に失敗しました。LINEから開き直してください。')}
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+</html>
